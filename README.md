@@ -51,10 +51,18 @@ Danach läuft die App auf `http://localhost:3000`. Die anderen Handys öffnen im
 | `DATA_DIR` | `./data` | Hier liegen die Sounds und `db.json` |
 | `PIN` | *(leer)* | Wenn gesetzt, muss jedes Gerät einmal diese PIN eingeben |
 | `MAX_UPLOAD_MB` | `80` | Maximale Grösse einer Datei |
+| `DATABASE_URL` | *(leer)* | Postgres-URL: Sicherung von Sounds und Einstellungen, für Hoster ohne festen Speicher |
 
 ```bash
 PIN=1234 npm start
 ```
+
+### Gratis online (Render Free + Render Postgres Free)
+
+Ist `DATABASE_URL` gesetzt, sichert der Server jede Änderung (Sounds und Einstellungen) zusätzlich in Postgres und stellt beim Start alles wieder her. Darum reicht ein Gratis-Webservice ohne festen Speicher. Die App pingt den Server alle paar Minuten an, solange sie offen ist, damit er nicht einschläft.
+
+- Die kostenlose Render-Datenbank läuft nach **30 Tagen** ab (1 GB).
+- Nach 15 Minuten ohne offene App schläft der Gratis-Server ein. Die erste Anfrage danach dauert etwa eine Minute.
 
 ### Online stellen
 

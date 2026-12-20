@@ -10,22 +10,40 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { createBackup } from './backup.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-export function createApp(options = {}) {
-  let DATA_DIR = path.resolve(options.dataDir || process.env.DATA_DIR || path.join(__dirname, 'data'));
-  let storageWarning = '';
+const NOT_PERSISTENT = 'Speicher ist nicht dauerhaft eingerichtet: hochgeladene Sounds gehen beim nächsten Neustart des Servers verloren.';
+
+// Datenordner bestimmen; ist er nicht beschreibbar (z.B. Render-Disk fehlt), lieber
+// mit ./data starten als abstürzen – aber laut warnen.
+export function resolveDataDir(dir) {
+  let dataDir = path.resolve(dir || process.env.DATA_DIR || path.join(__dirname, 'data'));
   try {
-    fs.mkdirSync(path.join(DATA_DIR, 'sounds'), { recursive: true });
-    fs.accessSync(DATA_DIR, fs.constants.W_OK);
+    fs.mkdirSync(path.join(dataDir, 'sounds'), { recursive: true });
+    fs.accessSync(dataDir, fs.constants.W_OK);
+    return { dataDir, fellBack: false };
   } catch (err) {
-    // z.B. Render-Disk noch nicht angehängt: lieber starten als abstürzen, aber laut warnen
     const fallback = path.join(__dirname, 'data');
-    console.error(`WARNUNG: ${DATA_DIR} ist nicht beschreibbar (${err.code || err.message}). Nutze ${fallback} – Sounds gehen bei Neustart verloren!`);
-    storageWarning = 'Speicher ist nicht dauerhaft eingerichtet: hochgeladene Sounds gehen beim nächsten Neustart des Servers verloren.';
-    DATA_DIR = fallback;
+    console.error(`WARNUNG: ${dataDir} ist nicht beschreibbar (${err.code || err.message}). Nutze ${fallback}.`);
+    dataDir = fallback;
+    fs.mkdirSync(path.join(dataDir, 'sounds'), { recursive: true });
+    return { dataDir, fellBack: true };
   }
+}
+
+export function createApp(options = {}) {
+  const resolved = options.resolved || resolveDataDir(options.dataDir);
+  const DATA_DIR = resolved.dataDir;
+  const backup = options.backup || null;
+  // Auf Render ohne Disk/Datenbank ist das Dateisystem flüchtig
+  const ephemeral = resolved.fellBack || (!backup && !!process.env.RENDER && !options.dataDir && !process.env.DATA_DIR);
+  if (ephemeral && !backup) console.error(`WARNUNG: ${NOT_PERSISTENT}`);
+  const storageWarning = () => {
+    if (backup) return backup.failed ? 'Sicherung in die Datenbank ist fehlgeschlagen – neue Änderungen könnten bei einem Neustart verloren gehen.' : '';
+    return ephemeral ? NOT_PERSISTENT : '';
+  };
   const SOUND_DIR = path.join(DATA_DIR, 'sounds');
   const DB_FILE = path.join(DATA_DIR, 'db.json');
   const PIN = String(options.pin ?? process.env.PIN ?? '').trim();
@@ -55,6 +73,7 @@ export function createApp(options = {}) {
       const tmp = `${DB_FILE}.${process.pid}.tmp`;
       await fsp.writeFile(tmp, snapshot);
       await fsp.rename(tmp, DB_FILE);
+      if (backup) await backup.saveState(snapshot).catch(() => {});
     }).catch((err) => console.error('Speichern fehlgeschlagen:', err));
     return saving;
   }
@@ -73,7 +92,7 @@ export function createApp(options = {}) {
   };
 
   app.get('/api/config', (req, res) => {
-    res.json({ pinRequired: !!PIN, maxUploadMb: MAX_UPLOAD_MB, storageWarning });
+    res.json({ pinRequired: !!PIN, maxUploadMb: MAX_UPLOAD_MB, storageWarning: storageWarning() });
   });
 
   app.post('/api/auth', (req, res) => {
@@ -140,6 +159,7 @@ export function createApp(options = {}) {
         createdAt: now,
         updatedAt: now,
       });
+      if (backup) await backup.putFile(req.file.filename, req.file.path).catch(() => {});
       db.sounds.push(sound);
       await save();
       broadcastSounds();
@@ -183,6 +203,7 @@ export function createApp(options = {}) {
     // Datei nur löschen, wenn keine Kopie sie noch verwendet
     if (!db.sounds.some((s) => s.file === removed.file)) {
       fsp.unlink(path.join(SOUND_DIR, removed.file)).catch(() => {});
+      if (backup) backup.deleteFile(removed.file).catch(() => {});
     }
     broadcastSounds();
     res.json({ ok: true });
@@ -449,9 +470,21 @@ function sanitizePlaying(p) {
 // ---------- Start ----------
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
-  const { server, dataDir } = createApp();
+  const resolved = resolveDataDir();
+  let backup = null;
+  const dbUrl = (process.env.DATABASE_URL || '').trim();
+  if (dbUrl) {
+    try {
+      backup = await createBackup(dbUrl, { soundDir: path.join(resolved.dataDir, 'sounds'), dbFile: path.join(resolved.dataDir, 'db.json') });
+    } catch (err) {
+      // Ohne Wiederherstellung NICHT starten: sonst würde ein leerer Stand die Sicherung überschreiben
+      console.error('Postgres-Sicherung konnte nicht geladen werden:', err.message);
+      process.exit(1);
+    }
+  }
+  const { server, dataDir } = createApp({ resolved, backup });
   const port = Number(process.env.PORT || 3000);
   server.listen(port, () => {
-    console.log(`TheaterBoard läuft auf http://localhost:${port}  (Daten: ${dataDir})`);
+    console.log(`TheaterBoard läuft auf http://localhost:${port}  (Daten: ${dataDir}${backup ? ', gesichert in Postgres' : ''})`);
   });
 }

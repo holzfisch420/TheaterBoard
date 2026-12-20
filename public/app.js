@@ -1436,6 +1436,10 @@ async function init() {
   if (!prefs.mode) openModeChooser(true);
   updateWakeLock();
   requestAnimationFrame(frame);
+  // Gratis-Hoster legen den Server nach ~15 Min. ohne Anfragen schlafen: solange die App offen ist, wach halten
+  setInterval(() => {
+    if (document.visibilityState === 'visible' || prefs.mode === 'boombox') fetch('/api/config', { cache: 'no-store' }).catch(() => {});
+  }, 4 * 60 * 1000);
 }
 
 // Für Fehlersuche in der Browser-Konsole
