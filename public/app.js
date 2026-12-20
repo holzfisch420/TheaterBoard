@@ -349,10 +349,14 @@ function catsOf(value) {
   return out;
 }
 
+// Natürliche Reihenfolge: «Akt 2» vor «Akt 10», «Szene 1a» nach «Szene 1»
+const sceneCollator = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
+const sceneOrder = (a, b) => sceneCollator.compare(a, b);
+
 function categories() {
   const seen = [];
-  for (const s of state.sounds) for (const c of catsOf(s.category)) if (!seen.includes(c)) seen.push(c);
-  return seen;
+  for (const s of state.sounds) for (const c of catsOf(s.category)) if (!seen.some((x) => x.toLowerCase() === c.toLowerCase())) seen.push(c);
+  return seen.sort(sceneOrder);
 }
 
 // Eingabefeld + antippbare Szenen-Knöpfe (Komma tippen ist auf dem Handy mühsam)
@@ -363,6 +367,7 @@ function sceneField(label, value, onChange, placeholder) {
     const current = catsOf(input.value).map((c) => c.toLowerCase());
     const all = categories();
     for (const c of catsOf(input.value)) if (!all.some((x) => x.toLowerCase() === c.toLowerCase())) all.push(c);
+    all.sort(sceneOrder);
     chips.replaceChildren(...all.map((c) => h('button', {
       type: 'button', class: `scene-chip${current.includes(c.toLowerCase()) ? ' sel' : ''}`,
       'aria-pressed': String(current.includes(c.toLowerCase())),
