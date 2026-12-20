@@ -1,0 +1,20 @@
+{
+  "name": "theaterboard",
+  "version": "1.0.0",
+  "description": "Mobiles Soundboard für Theater: Sounds hochladen, anpassen und auf einer Boombox von mehreren Handys aus abspielen.",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.21.2",
+    "multer": "^2.0.2",
+    "ws": "^8.18.3"
+  }
+}

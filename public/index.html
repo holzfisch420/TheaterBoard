@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111318">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="TheaterBoard">
+  <title>TheaterBoard</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="stylesheet" href="style.css">
+  <script src="pitch-shifter.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <button id="modeBtn" class="mode-chip" type="button" aria-label="Modus wechseln">…</button>
+    <div id="statusLine" class="status-line" aria-live="polite"><span class="dot"></span><span class="txt">Verbinde…</span></div>
+    <button id="editBtn" class="icon-btn" type="button" aria-label="Bearbeiten" title="Bearbeiten">✎</button>
+    <button id="lockBtn" class="icon-btn" type="button" aria-label="Show-Sperre" title="Show-Sperre">🔓</button>
+    <button id="menuBtn" class="icon-btn" type="button" aria-label="Einstellungen" title="Einstellungen">⚙︎</button>
+  </header>
+
+  <nav id="tabs" class="tabs" aria-label="Kategorien"></nav>
+  <div id="banner" class="banner" hidden></div>
+  <div id="editHint" class="edit-hint" hidden>Bearbeiten: Tippe auf einen Sound, um ihn anzupassen.</div>
+
+  <main id="grid" class="grid" aria-label="Sounds"></main>
+  <div id="empty" class="empty" hidden></div>
+
+  <button id="addBtn" class="fab" type="button" aria-label="Sound hinzufügen">＋</button>
+
+  <footer id="dock" class="dock">
+    <div id="cueBar" class="cue-bar" hidden>
+      <button id="cuePrev" class="cue-step" type="button" aria-label="Vorheriger Cue">‹</button>
+      <button id="cueGo" class="cue-go" type="button"><b>GO</b><span id="cueNext"></span></button>
+      <button id="cueNextBtn" class="cue-step" type="button" aria-label="Nächster Cue">›</button>
+    </div>
+    <div id="nowList" class="now-list"></div>
+    <div class="dock-actions">
+      <button id="fadeAllBtn" class="btn btn-fade" type="button">↘ Ausblenden</button>
+      <button id="stopAllBtn" class="btn btn-stop" type="button">■ STOPP</button>
+    </div>
+  </footer>
+
+  <div id="backdrop" class="backdrop" hidden></div>
+  <section id="sheet" class="sheet" role="dialog" aria-modal="true" hidden></section>
+
+  <div id="unlockOverlay" class="overlay" hidden>
+    <button id="unlockBtn" class="overlay-btn" type="button">
+      <span class="big">🔊</span>
+      <b>Tippen, um die Boombox zu aktivieren</b>
+      <small>Browser erlauben Ton erst nach einer Berührung. Danach können alle Fernbedienungen abspielen.</small>
+    </button>
+  </div>
+
+  <div id="pinOverlay" class="overlay" hidden>
+    <form id="pinForm" class="pin-box">
+      <div class="big">🎭</div>
+      <b>TheaterBoard</b>
+      <label for="pinInput">PIN eingeben</label>
+      <input id="pinInput" type="password" inputmode="numeric" autocomplete="current-password" required>
+      <p id="pinError" class="error-text" hidden>Falsche PIN</p>
+      <button class="btn btn-primary" type="submit">Weiter</button>
+    </form>
+  </div>
+
+  <div id="toasts" class="toasts" aria-live="assertive"></div>
+</body>
+</html>

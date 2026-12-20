@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: theaterboard
+    runtime: node
+    plan: starter
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/config
+    envVars:
+      - key: DATA_DIR
+        value: /var/data
+      - key: PIN
+        sync: false
+    disk:
+      name: theaterboard-data
+      mountPath: /var/data
+      sizeGB: 1
