@@ -216,3 +216,12 @@ test('Daten bleiben nach Neustart erhalten', async () => {
   await new Promise((r) => inst.server.close(r));
   fs.rmSync(dataDir, { recursive: true, force: true });
 });
+
+test('Mehrere Szenen pro Sound werden bereinigt', async () => {
+  const { normalizeCategories } = await import('../server.js');
+  assert.equal(normalizeCategories(' Akt 1 ,akt 1,  Musik ,,  Akt   3 '), 'Akt 1, Musik, Akt 3');
+  assert.equal(normalizeCategories(''), '');
+  assert.equal(normalizeCategories(42), '');
+  const s = await (await upload(srv.base, { name: 'Multi', category: 'Akt 2,Akt 2, Finale' })).json();
+  assert.equal(s.category, 'Akt 2, Finale');
+});

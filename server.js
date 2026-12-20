@@ -390,6 +390,17 @@ function clampNum(v, min, max, fallback) {
   return Math.min(max, Math.max(min, n));
 }
 
+// Mehrere Szenen pro Sound: kommagetrennt, ohne Leere und Doppelte
+export function normalizeCategories(v) {
+  if (typeof v !== 'string') return '';
+  const seen = [];
+  for (const part of v.split(',')) {
+    const c = part.trim().replace(/\s+/g, ' ').slice(0, 30);
+    if (c && !seen.some((x) => x.toLowerCase() === c.toLowerCase())) seen.push(c);
+  }
+  return seen.slice(0, 10).join(', ');
+}
+
 function str(v, max, fallback = '') {
   return typeof v === 'string' ? v.trim().slice(0, max) : fallback;
 }
@@ -404,7 +415,7 @@ export function sanitize(input, existing) {
   if (end && end <= start + 0.05) end = 0;
   return {
     name: str(input.name, 60) || base.name || 'Sound',
-    category: str(input.category, 30),
+    category: normalizeCategories(input.category),
     note: str(input.note, 140),
     color,
     volume: clampNum(input.volume, 0, 1.5, base.volume ?? 1),

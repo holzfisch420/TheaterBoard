@@ -133,7 +133,7 @@ function setSounds(list) {
     engine.preloadAll(state.sounds);
     engine.prune(state.sounds);
   }
-  if (prefs.filter !== ALL && !categories().includes(prefs.filter)) { prefs.filter = ALL; savePrefs(); }
+  if (prefs.filter !== ALL && !categories().some((c) => c.toLowerCase() === prefs.filter.toLowerCase())) { prefs.filter = ALL; savePrefs(); }
   // Editor eines gelöschten Sounds schliessen
   if (state.sheet?.kind === 'editor' && !state.sounds.some((s) => s.id === state.sheet.soundId)) {
     closeSheet(true);
@@ -339,15 +339,54 @@ function stopAll(fade) {
 }
 
 // ---------- Darstellung ----------
+// Ein Sound kann zu mehreren Szenen gehören: «Akt 1, Akt 3»
+function catsOf(value) {
+  const out = [];
+  for (const part of String(value || '').split(',')) {
+    const c = part.trim().replace(/\s+/g, ' ');
+    if (c && !out.some((x) => x.toLowerCase() === c.toLowerCase())) out.push(c);
+  }
+  return out;
+}
+
 function categories() {
   const seen = [];
-  for (const s of state.sounds) if (s.category && !seen.includes(s.category)) seen.push(s.category);
+  for (const s of state.sounds) for (const c of catsOf(s.category)) if (!seen.includes(c)) seen.push(c);
   return seen;
+}
+
+// Eingabefeld + antippbare Szenen-Knöpfe (Komma tippen ist auf dem Handy mühsam)
+function sceneField(label, value, onChange, placeholder) {
+  const input = h('input', { class: 'text-input', value, maxlength: 200, placeholder, autocapitalize: 'sentences' });
+  const chips = h('div', { class: 'scene-chips' });
+  const render = () => {
+    const current = catsOf(input.value).map((c) => c.toLowerCase());
+    const all = categories();
+    for (const c of catsOf(input.value)) if (!all.some((x) => x.toLowerCase() === c.toLowerCase())) all.push(c);
+    chips.replaceChildren(...all.map((c) => h('button', {
+      type: 'button', class: `scene-chip${current.includes(c.toLowerCase()) ? ' sel' : ''}`,
+      'aria-pressed': String(current.includes(c.toLowerCase())),
+      onclick: () => {
+        const list = catsOf(input.value);
+        const i = list.findIndex((x) => x.toLowerCase() === c.toLowerCase());
+        if (i >= 0) list.splice(i, 1); else list.push(c);
+        input.value = list.join(', ');
+        onChange(input.value);
+        render();
+      },
+    }, `${current.includes(c.toLowerCase()) ? '✓ ' : ''}${c}`)));
+    chips.hidden = all.length === 0;
+  };
+  input.addEventListener('input', () => { onChange(input.value); render(); });
+  render();
+  return h('div', { class: 'field' }, h('label', {}, label), input, chips,
+    h('p', { class: 'hint' }, 'Mehrere Szenen mit Komma trennen, z.B. «Akt 1, Akt 3» – oder die Knöpfe antippen.'));
 }
 
 function visibleSounds() {
   if (prefs.filter === ALL) return state.sounds;
-  return state.sounds.filter((s) => s.category === prefs.filter);
+  const f = prefs.filter.toLowerCase();
+  return state.sounds.filter((s) => catsOf(s.category).some((c) => c.toLowerCase() === f));
 }
 
 function renderAll() {
@@ -716,11 +755,8 @@ function openEditor(soundId) {
   };
 
   const dur = sound.duration || 0;
-  const cats = categories();
   const nameInput = h('input', { class: 'text-input', value: draft.name, maxlength: 60, enterkeyhint: 'done' });
   nameInput.addEventListener('input', () => { draft.name = nameInput.value; });
-  const catInput = h('input', { class: 'text-input', value: draft.category, maxlength: 30, list: 'catList', placeholder: 'z.B. Akt 1, Musik, Geräusche' });
-  catInput.addEventListener('input', () => { draft.category = catInput.value; });
   const noteInput = h('input', { class: 'text-input', value: draft.note || '', maxlength: 140, placeholder: 'z.B. Einsatz: nach «Gute Nacht»' });
   noteInput.addEventListener('input', () => { draft.note = noteInput.value; });
 
@@ -780,8 +816,7 @@ function openEditor(soundId) {
 
     h('div', { class: 'section-title' }, 'Beschriftung'),
     h('div', { class: 'field' }, h('label', {}, 'Name'), nameInput),
-    h('div', { class: 'field' }, h('label', {}, 'Kategorie / Szene'), catInput,
-      h('datalist', { id: 'catList' }, cats.map((c) => h('option', { value: c })))),
+    sceneField('Szenen / Kategorien', draft.category || '', (v) => { draft.category = v; }, 'z.B. Akt 1, Musik'),
     h('div', { class: 'field' }, h('label', {}, 'Notiz (wird auf dem Knopf angezeigt)'), noteInput),
     h('div', { class: 'field' }, h('div', { class: 'field-label' }, 'Farbe'), swatches),
 
@@ -900,7 +935,8 @@ function uploadFile(file, meta, onProgress) {
 function openAdd() {
   if (prefs.locked) return;
   const defaultCat = prefs.filter !== ALL ? prefs.filter : '';
-  const catInput = h('input', { class: 'text-input', value: defaultCat, maxlength: 30, list: 'catList2', placeholder: 'optional, z.B. Akt 1' });
+  let newCats = defaultCat;
+  const catInput = { get value() { return newCats; } };
   const fileInput = h('input', {
     type: 'file', multiple: true, hidden: true,
     accept: 'audio/*,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.flac,.webm,.mp4,.aif,.aiff,.caf',
@@ -941,8 +977,10 @@ function openAdd() {
     }
     if (created.length) {
       await loadSounds().catch(() => {});
-      const cat = catInput.value.trim();
-      if (cat && prefs.filter !== ALL && prefs.filter !== cat) { prefs.filter = cat; savePrefs(); renderAll(); }
+      const cats = catsOf(catInput.value);
+      if (cats.length && prefs.filter !== ALL && !cats.some((c) => c.toLowerCase() === prefs.filter.toLowerCase())) {
+        prefs.filter = cats[0]; savePrefs(); renderAll();
+      }
       toast(created.length === 1 ? 'Sound hinzugefügt ✓' : `${created.length} Sounds hinzugefügt ✓`, 'ok');
       if (created.length === 1 && files.length === 1) openEditor(created[0].id);
     }
@@ -957,8 +995,7 @@ function openAdd() {
       }, '🎙 Aufnehmen')),
     canRecord ? null : h('p', { class: 'hint' }, 'Aufnehmen braucht eine sichere Verbindung (https) und einen aktuellen Browser.'),
     fileInput,
-    h('div', { class: 'field', style: { marginTop: '16px' } }, h('label', {}, 'Kategorie / Szene für neue Sounds'), catInput,
-      h('datalist', { id: 'catList2' }, categories().map((c) => h('option', { value: c })))),
+    h('div', { style: { marginTop: '16px' } }, sceneField('Szenen für neue Sounds (optional)', defaultCat, (v) => { newCats = v; }, 'z.B. Akt 1')),
     h('p', { class: 'hint' }, `MP3, M4A/AAC und WAV funktionieren auf allen Geräten. Max. ${state.config.maxUploadMb} MB pro Datei. Neue Sounds sind sofort auf allen Handys verfügbar.`),
     list);
   openSheet('add', 'Sound hinzufügen', body);

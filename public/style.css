@@ -353,3 +353,10 @@ details.help p, details.help li { color: #cfd5e2; font-size: 14.5px; line-height
 @media (prefers-reduced-motion: reduce) {
   .tile.playing, .rec-btn.on { animation: none; }
 }
+
+.scene-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.scene-chip {
+  border: 1px solid var(--line); background: var(--bg3); border-radius: 999px;
+  min-height: 40px; padding: 6px 14px; font-size: 15px;
+}
+.scene-chip.sel { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
