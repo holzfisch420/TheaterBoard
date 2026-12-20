@@ -14,7 +14,18 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export function createApp(options = {}) {
-  const DATA_DIR = path.resolve(options.dataDir || process.env.DATA_DIR || path.join(__dirname, 'data'));
+  let DATA_DIR = path.resolve(options.dataDir || process.env.DATA_DIR || path.join(__dirname, 'data'));
+  let storageWarning = '';
+  try {
+    fs.mkdirSync(path.join(DATA_DIR, 'sounds'), { recursive: true });
+    fs.accessSync(DATA_DIR, fs.constants.W_OK);
+  } catch (err) {
+    // z.B. Render-Disk noch nicht angehängt: lieber starten als abstürzen, aber laut warnen
+    const fallback = path.join(__dirname, 'data');
+    console.error(`WARNUNG: ${DATA_DIR} ist nicht beschreibbar (${err.code || err.message}). Nutze ${fallback} – Sounds gehen bei Neustart verloren!`);
+    storageWarning = 'Speicher ist nicht dauerhaft eingerichtet: hochgeladene Sounds gehen beim nächsten Neustart des Servers verloren.';
+    DATA_DIR = fallback;
+  }
   const SOUND_DIR = path.join(DATA_DIR, 'sounds');
   const DB_FILE = path.join(DATA_DIR, 'db.json');
   const PIN = String(options.pin ?? process.env.PIN ?? '').trim();
@@ -62,7 +73,7 @@ export function createApp(options = {}) {
   };
 
   app.get('/api/config', (req, res) => {
-    res.json({ pinRequired: !!PIN, maxUploadMb: MAX_UPLOAD_MB });
+    res.json({ pinRequired: !!PIN, maxUploadMb: MAX_UPLOAD_MB, storageWarning });
   });
 
   app.post('/api/auth', (req, res) => {

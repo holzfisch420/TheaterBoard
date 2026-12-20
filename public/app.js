@@ -561,6 +561,7 @@ function renderBanner() {
       msg = 'Hinweis: Es ist noch eine weitere Boombox verbunden – beide spielen ab.'; cls = 'info';
     }
   }
+  if (!msg && state.config.storageWarning && !prefs.locked) { msg = `⚠ ${state.config.storageWarning}`; cls = 'bad'; }
   b.hidden = !msg;
   if (msg) { b.textContent = msg; b.className = `banner ${cls}`; }
 }
@@ -1426,6 +1427,7 @@ async function init() {
   try {
     const cfg = await fetch('/api/config').then((r) => r.json());
     state.config = { ...state.config, ...cfg };
+    renderBanner();
   } catch { /* offline */ }
   if (state.config.pinRequired && !prefs.pin) await showPin();
   if (prefs.mode === 'local') engine.setMaster(prefs.localMaster);
